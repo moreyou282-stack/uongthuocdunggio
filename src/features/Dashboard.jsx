@@ -7,15 +7,18 @@ import Button from '../components/Button';
 import { CheckCircle, AlertCircle, Clock } from 'lucide-react';
 
 const Dashboard = () => {
-    const { state, logUsage } = useApp();
+    const { state, activeCycle, activeMeds, logUsage, startTreatment, endTreatment } = useApp();
     const [todayMeds, setTodayMeds] = useState([]);
 
     useEffect(() => {
+        if (!activeCycle) {
+            setTodayMeds([]);
+            return;
+        }
+
         // Flatten medications schedule for today
-        // In a real app, we would check if the schedule matches today (e.g. valid days)
-        // For MVP, we assume all meds are daily
         const daily = [];
-        state.medications.forEach(med => {
+        activeMeds.forEach(med => {
             if (med.schedule && Array.isArray(med.schedule)) {
                 med.schedule.forEach(sched => {
                     daily.push({
@@ -31,43 +34,7 @@ const Dashboard = () => {
         // Sort by time
         daily.sort((a, b) => a.scheduleTime.localeCompare(b.scheduleTime));
         setTodayMeds(daily);
-    }, [state.medications]);
-
-    const isTaken = (medId, time) => {
-        // Check history for strictly TODAY and this med
-        // This is a simplified check. In real app, check specific timestamp windows.
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
-
-        return state.history.some(log =>
-            log.medId === medId &&
-            log.status === 'TAKEN' &&
-            new Date(log.timestamp) > startOfDay &&
-            // Ideally we match the schedule time slot too, but for now just check if taken today? 
-            // Actually we need to match the specific slot. 
-            // Let's assume log includes scheduledTime or we infer it.
-            // SIMPLIFICATION: usage log just appends. 
-            // We will allow taking multiple times. 
-            // But for UI "Checked" state, it complicates things without a specific slot ID.
-            // Let's simplified: If count of logs today < count of schedules, show button?
-            // Better: Just show list and let user click "Take". 
-            // If taken recently (within 2 hours of schedule?), show taken.
-            // Let's stick to "Click to take" and it disappears or turns green.
-            false // Pending complex logic, we will handle local state "taken" for session or just basic log check
-        );
-    };
-
-    // Refined "Taken" check logic for MVP:
-    // We will just show the schedule. User clicks "Take". 
-    // We won't hide it, but maybe show "Last taken using History"
-
-    const getTodayLogs = (medId) => {
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
-        return state.history.filter(log =>
-            log.medId === medId && new Date(log.timestamp) > startOfDay
-        ).length;
-    };
+    }, [activeMeds, activeCycle]);
 
     const handleTake = (med) => {
         if (confirm(`Xác nhận uống ${med.amount} ${med.unit} ${med.name}?`)) {
@@ -82,19 +49,74 @@ const Dashboard = () => {
                 <p style={{ fontSize: '0.9rem', opacity: 0.9 }}>
                     {format(new Date(), "EEEE, 'ngày' d MMMM", { locale: vi })}
                 </p>
+                {activeCycle && (
+                    <div style={{ marginTop: '10px' }}>
+                        <span style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.2)', padding: '4px 8px', borderRadius: '4px' }}>
+                            {activeCycle.name}
+                        </span>
+                        <button
+                            onClick={endTreatment}
+                            style={{
+                                background: 'transparent',
+                                border: '1px solid rgba(255,255,255,0.5)',
+                                color: 'white',
+                                marginLeft: '10px',
+                                padding: '2px 8px',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                fontSize: '0.8rem'
+                            }}
+                        >
+                            Kết thúc
+                        </button>
+                    </div>
+                )}
             </header>
 
-            {state.medications.length === 0 ? (
+            {!activeCycle ? (
+                <div className="text-center" style={{ padding: '40px 20px' }}>
+                    <Card>
+                        <h3>Bắt đầu đợt điều trị mới</h3>
+                        <p style={{ color: '#64748b', margin: '16px 0' }}>
+                            Bạn chưa có đợt điều trị nào đang hoạt động. Hãy bắt đầu để tạo lịch uống thuốc mới.
+                        </p>
+                        <Button onClick={() => {
+                            const name = prompt("Nhập tên đợt điều trị (VD: Đơn thuốc BV Chợ Rẫy):", `Đợt ${format(new Date(), "MM/yyyy")}`);
+                            if (name) startTreatment(name);
+                        }}>
+                            + Bắt đầu ngay
+                        </Button>
+                    </Card>
+
+                    {state.treatmentCycles && state.treatmentCycles.length > 0 && (
+                        <div style={{ marginTop: '32px' }}>
+                            <h3 style={{ textAlign: 'left', marginBottom: '12px' }}>Lịch sử đợt cũ</h3>
+                            {state.treatmentCycles.filter(c => c.status === 'COMPLETED').map(c => (
+                                <div key={c.id} style={{
+                                    textAlign: 'left',
+                                    background: 'white',
+                                    padding: '12px',
+                                    borderRadius: '8px',
+                                    marginBottom: '8px',
+                                    color: '#64748b',
+                                    border: '1px solid #e2e8f0'
+                                }}>
+                                    <div style={{ fontWeight: 'bold' }}>{c.name}</div>
+                                    <div style={{ fontSize: '0.85rem' }}>
+                                        {format(c.startDate, "dd/MM/yyyy")} - {c.endDate ? format(c.endDate, "dd/MM/yyyy") : '...'}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ) : activeMeds.length === 0 ? (
                 <div className="text-center" style={{ padding: '40px 20px', color: '#64748b' }}>
-                    <p>Chưa có thuốc nào được thêm.</p>
+                    <p>Chưa có thuốc nào trong đợt này.</p>
                     <p>Vui lòng vào mục "Thuốc" để thêm.</p>
                 </div>
             ) : (
                 todayMeds.map((med) => {
-                    const takenCount = getTodayLogs(med.id);
-                    // Simple logic: if takenCount matches total scheduled times for this med, maybe mark all green?
-                    // Or just simplistic: Show "Đã uống: X lần hôm nay"
-
                     return (
                         <Card key={med.uniqueKey} className="med-card">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -126,26 +148,28 @@ const Dashboard = () => {
                 })
             )}
 
-            <div style={{ padding: '0 20px' }}>
-                <h3>Hôm nay đã uống</h3>
-                {state.history.filter(h => new Date(h.timestamp) > new Date().setHours(0, 0, 0, 0)).map(log => {
-                    const med = state.medications.find(m => m.id === log.medId);
-                    return (
-                        <div key={log.id} style={{
-                            padding: '12px',
-                            backgroundColor: '#f0fdf4',
-                            borderRadius: '8px',
-                            marginTop: '8px',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            color: '#166534'
-                        }}>
-                            <span>{med?.name || 'Thuốc đã xóa'}</span>
-                            <span>{format(log.timestamp, 'HH:mm')}</span>
-                        </div>
-                    )
-                })}
-            </div>
+            {activeCycle && (
+                <div style={{ padding: '0 20px' }}>
+                    <h3>Hôm nay đã uống</h3>
+                    {state.history.filter(h => new Date(h.timestamp) > new Date().setHours(0, 0, 0, 0)).map(log => {
+                        const med = state.medications.find(m => m.id === log.medId);
+                        return (
+                            <div key={log.id} style={{
+                                padding: '12px',
+                                backgroundColor: '#f0fdf4',
+                                borderRadius: '8px',
+                                marginTop: '8px',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                color: '#166534'
+                            }}>
+                                <span>{med?.name || 'Thuốc đã xóa'}</span>
+                                <span>{format(log.timestamp, 'HH:mm')}</span>
+                            </div>
+                        )
+                    })}
+                </div>
+            )}
         </div>
     );
 };

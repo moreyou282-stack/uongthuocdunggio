@@ -18,6 +18,7 @@ const HistoryLog = () => {
                 ) : (
                     sortedLogs.map(log => {
                         const med = state.medications.find(m => m.id === log.medId);
+
                         return (
                             <div key={log.id} style={{
                                 background: 'white',
@@ -28,7 +29,7 @@ const HistoryLog = () => {
                                 boxShadow: 'var(--shadow-sm)'
                             }}>
                                 <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>
-                                    {med ? med.name : 'Unknown Med'}
+                                    {med ? med.name : 'Thuốc cũ/đã xóa'}
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.9rem' }}>
                                     <span>{format(log.timestamp, "dd/MM/yyyy", { locale: vi })}</span>

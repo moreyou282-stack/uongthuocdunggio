@@ -6,6 +6,7 @@ const AppContext = createContext();
 const initialState = {
     diseases: [],
     medications: [],
+    treatmentCycles: [],
     history: []
 };
 
@@ -34,6 +35,28 @@ function appReducer(state, action) {
                 ...state,
                 medications: updatedMeds,
                 history: [...state.history, newLog]
+            };
+        case 'START_TREATMENT':
+            return {
+                ...state,
+                treatmentCycles: [
+                    ...state.treatmentCycles,
+                    {
+                        id: uuidv4(),
+                        name: action.payload.name,
+                        startDate: Date.now(),
+                        status: 'ACTIVE'
+                    }
+                ]
+            };
+        case 'END_TREATMENT':
+            return {
+                ...state,
+                treatmentCycles: state.treatmentCycles.map(cycle =>
+                    cycle.status === 'ACTIVE'
+                        ? { ...cycle, status: 'COMPLETED', endDate: Date.now() }
+                        : cycle
+                )
             };
         case 'REFILL_MEDICATION':
             return {
@@ -71,13 +94,35 @@ export function AppProvider({ children }) {
         }
     }, [state]);
 
+    // Selectors
+    const activeCycle = state.treatmentCycles?.find(c => c.status === 'ACTIVE');
+    const activeMeds = state.medications.filter(m => m.cycleId === activeCycle?.id);
+
     const addDisease = (name) => {
         dispatch({ type: 'ADD_DISEASE', payload: { id: uuidv4(), name } });
     };
 
     const addMedication = (medication) => {
-        dispatch({ type: 'ADD_MEDICATION', payload: { ...medication, id: uuidv4() } });
+        if (!activeCycle) {
+            alert("Vui lòng bắt đầu đợt điều trị trước khi thêm thuốc!");
+            return;
+        }
+        dispatch({ type: 'ADD_MEDICATION', payload: { ...medication, id: uuidv4(), cycleId: activeCycle.id } });
     };
+
+    const startTreatment = (name) => {
+        if (activeCycle) {
+            alert("Đang có đợt điều trị hoạt động!");
+            return;
+        }
+        dispatch({ type: 'START_TREATMENT', payload: { name } });
+    }
+
+    const endTreatment = () => {
+        if (confirm("Bạn có chắc muốn kết thúc đợt điều trị này?")) {
+            dispatch({ type: 'END_TREATMENT' });
+        }
+    }
 
     const logUsage = (medId, amount, status = 'TAKEN') => {
         dispatch({ type: 'LOG_USAGE', payload: { medId, amount, status, timestamp: Date.now() } });
@@ -88,7 +133,17 @@ export function AppProvider({ children }) {
     };
 
     return (
-        <AppContext.Provider value={{ state, addDisease, addMedication, logUsage, refillMedication }}>
+        <AppContext.Provider value={{
+            state,
+            activeCycle,
+            activeMeds,
+            addDisease,
+            addMedication,
+            logUsage,
+            refillMedication,
+            startTreatment,
+            endTreatment
+        }}>
             {children}
         </AppContext.Provider>
     );

@@ -6,7 +6,7 @@ import Card from '../components/Card';
 import { Plus, Trash2 } from 'lucide-react';
 
 const ManageMedications = () => {
-    const { state, addDisease, addMedication } = useApp();
+    const { state, addDisease, addMedication, activeCycle, activeMeds } = useApp();
     const [showAddMed, setShowAddMed] = useState(false);
 
     // Form State
@@ -30,6 +30,10 @@ const ManageMedications = () => {
 
     const handleAddMed = (e) => {
         e.preventDefault();
+        if (!activeCycle) {
+            alert("Vui lòng bắt đầu đợt điều trị ở Trang chủ trước!");
+            return;
+        }
         if (!medName) return;
 
         const schedule = [{ time: time1, amount: 1 }]; // Simplified for MVP
@@ -46,9 +50,22 @@ const ManageMedications = () => {
         setShowAddMed(false);
     }
 
+    if (!activeCycle) {
+        return (
+            <div style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>
+                <h2 style={{ marginBottom: '20px' }}>Quản lý thuốc</h2>
+                <p>Bạn chưa có đợt điều trị nào.</p>
+                <p>Vui lòng quay lại <b>Trang chủ</b> để bắt đầu đợt điều trị mới.</p>
+            </div>
+        )
+    }
+
     return (
         <div style={{ padding: '20px', paddingBottom: '80px' }}>
             <h2 style={{ marginBottom: '20px' }}>Quản lý thuốc</h2>
+            <p style={{ color: 'var(--primary-color)', fontWeight: 'bold', marginBottom: '16px' }}>
+                {activeCycle.name}
+            </p>
 
             {/* Disease Section */}
             <div style={{ marginBottom: '24px' }}>
@@ -138,7 +155,8 @@ const ManageMedications = () => {
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {state.medications.map(med => (
+                {activeMeds.length === 0 && <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Chưa có thuốc trong đợt này.</span>}
+                {activeMeds.map(med => (
                     <Card key={med.id}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <div>
